@@ -1,0 +1,21 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix: {os: [ubuntu-latest, windows-latest], python-version: ["3.10", "3.12"]}
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: gravit-mcp-gate}
+      - uses: actions/checkout@v4
+        with: {repository: gon-foundation/verifier, ref: v0.12.0, path: verifier}
+      - uses: actions/checkout@v4
+        with: {repository: gon-foundation/capability-gate, ref: v0.4.1, path: capability-gate}
+      - uses: actions/setup-python@v5
+        with: {python-version: "${{ matrix.python-version }}"}
+      - run: pip install ./verifier ./capability-gate ./gravit-mcp-gate pytest "mcp==2.3.0"
+      - run: pytest -q gravit-mcp-gate/tests
+        env: {GRAVIT_VERIFIER: "${{ github.workspace }}/verifier"}
+      - run: python gravit-mcp-gate/examples/demo.py
+        env: {GRAVIT_VERIFIER: "${{ github.workspace }}/verifier"}

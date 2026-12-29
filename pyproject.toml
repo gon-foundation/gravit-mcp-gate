@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gravit-mcp-gate"
+version = "0.2.0"
+description = "An MCP tool call runs only if independent, signed, fresh evidence supports it"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+dependencies = ["gravit-verifier>=0.12", "capability-gate>=0.4.1", "cryptography>=42"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
