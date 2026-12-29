@@ -35,7 +35,7 @@ def test_no_evidence_is_refused_with_full_differential():
 
 def test_two_independent_sources_permit_and_meta_is_removed():
     ran, _ = run(make_gate(), call("publish_report", REPORT, evidence=two(H), **{"other/x": 1}))
-    assert ran[0]["params"] == {"name": "publish_report", "arguments": REPORT, "_meta": {"other/x": 1}}
+    assert ran[0]["params"] == {"name": "publish_report", "arguments": REPORT}  # other/x is not covered by the hash
 
 
 def test_three_weak_votes_do_not_make_a_fact():
