@@ -6,6 +6,8 @@ jobs:
     strategy:
       matrix: {os: [ubuntu-latest, windows-latest], python-version: ["3.10", "3.12"]}
     steps:
+      # Signed test files are checked byte for byte; Windows runners would convert line ends.
+      - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
         with: {path: gravit-mcp-gate}
       - uses: actions/checkout@v4
