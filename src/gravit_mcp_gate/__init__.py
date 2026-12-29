@@ -15,11 +15,14 @@ from datetime import datetime, timezone
 from capability_gate import SAFE, Journal, classify, evaluate, sha3, sign
 from gravit_verifier import EpistemicState, EvidenceRecord, VerificationRequest
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 # MCP metadata keys carry a reverse-DNS prefix; ours is gon.foundation.
 META = "foundation.gon/"
 EVIDENCE, GRANTS, INTENT, CLAIMED = (META + k for k in ("evidence", "grants", "intent", "claimed"))
+
+# Protocol metadata that is forwarded. Other keys are not covered by the action hash and are dropped.
+PASSED = ("progressToken", "traceparent", "tracestate", "baggage")
 
 RANK = {None: 0, "Speculative Claim": 1, "Probabilistic Assessment": 2, "Verified Fact": 3}
 
@@ -105,9 +108,15 @@ class McpGate:
 
     def check(self, request, headers=None):
         """Evaluate one tools/call request. Returns (outcome, request to forward or None)."""
+        # JSON-RPC 2.0 has four request members; anything else would reach the server unchecked.
+        if set(request) - {"jsonrpc", "id", "method", "params"}:
+            raise Refused("the request holds a member that the evidence does not cover")
         params = request.get("params")
         if not isinstance(params, dict) or not isinstance(params.get("name"), str):
             raise Refused("tools/call without a tool name")
+        # A field that the action hash does not cover must not reach the server (0.2.1).
+        if set(params) - {"name", "arguments", "_meta"}:
+            raise Refused("params hold a field that the evidence does not cover")
         # Absent arguments are {}; anything present must be an object. The forwarded call
         # carries exactly the arguments that were hashed.
         name, arguments, meta = params["name"], params.get("arguments", {}), params.get("_meta", {})
@@ -163,7 +172,7 @@ class McpGate:
         outcome = dict(outcome, journal_head=self.journal.head)
         if not permitted:
             return outcome, None
-        clean = {k: v for k, v in meta.items() if not k.startswith(META)}  # the tool never sees the evidence
+        clean = {k: v for k, v in meta.items() if k in PASSED or k.startswith("io.modelcontextprotocol/")}
         fwd = dict({k: v for k, v in params.items() if k != "_meta"}, arguments=arguments)
         if clean:
             fwd["_meta"] = clean
@@ -206,4 +215,9 @@ def _no_constant(c):
 
 def loads(line):
     """Strict parse. Messages are re-serialised before forwarding, so both sides see one reading."""
-    return json.loads(line, parse_constant=_no_constant)
+    try:
+        msg = json.loads(line, parse_constant=_no_constant)
+        json.dumps(msg, allow_nan=False)  # 1e400 is read as infinity, which is not JSON
+    except RecursionError as e:
+        raise ValueError("nested too deeply") from e
+    return msg

@@ -1,4 +1,4 @@
-"""Independent attempts to bypass the gate (29 Dec 2026). A failing test = a finding."""
+"""Attempts to bypass the gate, internal review with a second AI model (29 Dec 2026). A failing test = a finding."""
 import itertools, threading, os, tempfile
 from kit import *
 from test_gate import REPORT, H, two, run, out

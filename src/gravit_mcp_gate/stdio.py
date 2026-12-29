@@ -68,7 +68,7 @@ def run(gate, command, stdin=None, stdout=None):
                 out(gate.handle(msg, forward))
             except (OSError, ValueError):
                 rid = msg.get("id") if isinstance(msg, dict) else None
-                out(_error(rid, "the MCP server cannot be reached; not executed"))
+                out(_error(rid, "the MCP server cannot be reached; the outcome is unknown"))
     finally:
         child.stdin.close()
         child.wait(timeout=10)
