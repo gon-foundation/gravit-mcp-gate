@@ -12,10 +12,12 @@ import sqlite3
 import threading
 from datetime import datetime, timezone
 
-from capability_gate import SAFE, Journal, classify, evaluate, sha3, sign
+from capability_gate import SAFE, Journal, classify, evaluate, explicit_grant, sha3, sign, trusted
 from gravit_verifier import EpistemicState, EvidenceRecord, VerificationRequest
 
-__version__ = "0.2.1"
+from .explain import missing, required_state
+
+__version__ = "0.3.0"
 
 # MCP metadata keys carry a reverse-DNS prefix; ours is gon.foundation.
 META = "foundation.gon/"
@@ -146,8 +148,9 @@ class McpGate:
         needs_support = classify(name, self.policy) != SAFE or \
             self.policy.get("consequence", {}).get(name) != "read"
         reserve = ("mcp-call", h)  # also covers allowed writes, for which the gate claims nothing
+        used = False
         if needs_support and self.ledger.seen(reserve):
-            gate = None
+            gate, used = None, True
             permitted, verdict, reason = False, "DENY", "this action was already permitted once; a repeat needs a new intent"
         elif needs_support and not (isinstance(intent, str) and intent):
             gate = None
@@ -157,16 +160,20 @@ class McpGate:
             permitted, verdict, reason = gate["permitted"], gate["decision"], gate["reason"]
             # Reserved before forwarding: if the tool then fails, the outcome is unknown, not repeatable.
             if permitted and needs_support and not self.ledger.claim([reserve]):
+                used = True
                 permitted, verdict, reason = False, "DENY", "this action was already permitted once; a repeat needs a new intent"
 
         supported = decision["final_epistemic_state"] if decision else None
+        required = required_state(name, self.policy)
         outcome = {
             "action_hash": h, "artifact_id": artifact_id(h), "tool": name, "permitted": permitted,
             "decision": verdict, "reason": reason, "claimed": claimed if needs_support else None,
-            "supported": supported,
+            "supported": supported, "required": required,
             "differential": differential(claimed, supported) if needs_support else 0,
+            "shortfall": differential(required, supported) if required else 0,
             "contradicted": bool(signed and signed["verdict"] is False),
             "decision_id": decision["decision_id"] if decision else None,
+            "missing": [] if permitted else self._missing(name, h, decision, grants, intent, used),
         }
         self.journal.append({"outcome": outcome, "gate": gate, "decision": decision})
         outcome = dict(outcome, journal_head=self.journal.head)
@@ -177,6 +184,17 @@ class McpGate:
         if clean:
             fwd["_meta"] = clean
         return outcome, dict(request, params=fwd)
+
+    def _missing(self, name, h, decision, grants, intent, used):
+        """Explains a refusal. It runs after the decision, and a fault here leaves the call refused."""
+        try:
+            grant = explicit_grant(name, h, trusted(grants, self.trust, "principals", "principal"))
+            used = used or self.ledger.seen(("action", h))
+            return missing(name, self.policy, decision, self.decider.max_age, used=used,
+                           intent=isinstance(intent, str) and bool(intent),
+                           granted=bool(grant) and not self.ledger.seen(("grant", grant["grant_id"])))
+        except Exception as e:
+            return [{"code": "other", "text": f"The refusal could not be explained ({type(e).__name__})."}]
 
     def handle(self, message, forward, headers=None):
         """Handle one JSON-RPC message. `forward(message)` reaches the MCP server."""
@@ -198,7 +216,9 @@ class McpGate:
 def refusal(request_id, outcome):
     """A tool result, not a protocol error: the agent can read what is missing and ask for it."""
     text = (f"Not executed ({outcome['decision']}): {outcome['reason']}. Claimed: {outcome['claimed']}; "
-            f"supported by evidence: {outcome['supported'] or 'nothing'}. "
+            f"supported by evidence: {outcome['supported'] or 'nothing'}"
+            + (f"; required: {outcome['required']}" if outcome["required"] else "") + ". "
+            f"What is missing: {' '.join(m['text'] for m in outcome['missing'])} "
             f"Verifiers sign over artifact_id {outcome['artifact_id']}.")
     # resultType is required from MCP 2026-07-28 on; earlier clients ignore unknown members.
     return {"jsonrpc": "2.0", "id": request_id, "result": {"resultType": "complete",

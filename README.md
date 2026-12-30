@@ -19,6 +19,31 @@ and lets one action run once.
 Differential = claimed rank minus supported rank, never below 0. It is an ordinal step count. It is not a
 probability, does not measure what a model believes, and does not say that a claim is true.
 
+The gap permits nothing: an agent can claim less and bring it to 0. What decides is the shortfall, the required
+rank minus the supported rank. Where evidence decides, Capability Gate requires `Verified Fact`.
+
+## What a refusal says
+
+Since 0.3.0 a refusal names what is missing, in the text and in `foundation.gon/outcome` under `missing`:
+
+| `code` | Meaning | Does more evidence help? |
+|---|---|---|
+| `no_evidence` | no Record was sent | yes |
+| `independent_sources` | fewer than two independent sources (`have`, `need`) | yes, from another operator and origin |
+| `weak_support` | too few of the sources report high confidence | only confident ones |
+| `no_verdict` | Records signed without a result | yes, with a result |
+| `record_not_counted` | unsigned, wrong signature, unknown or revoked key, malformed (`reason`) | yes, valid ones |
+| `not_fresh` | a Record is too old, or its time is invalid | replace it |
+| `different_content` | Records with different `integrity_hash` | replace them |
+| `contradicted` | a source reports false | no, resolve the contradiction |
+| `human_grant` | a signed human grant is needed | no |
+| `no_intent`, `already_used` | intent missing, or the action already ran | new intent, new evidence |
+| `tool_forbidden`, `tool_not_listed`, `tool_not_classified` | the owner's policy | no |
+| `other` | see the journal | |
+
+The list explains a decision already taken. It adds no rule and cannot permit a call. The texts are fixed; strings
+sent by the agent appear only under `records`.
+
 ## Request metadata
 
 | `_meta` key | Content |
@@ -69,7 +94,7 @@ eight parallel gates on one ledger file, odd types in every signed field. Fixed 
 
 ## Limits
 
-- Draft v0.2.1, not externally reviewed. The tests and demo use public TEST keys.
+- Draft v0.3.0, not externally reviewed. The tests and demo use public TEST keys.
 - Checked over stdio with the official Python SDK 2.3.0, on Linux and Windows in CI. There is no HTTP server here; `check()` accepts the
   headers so that an HTTP gateway can call it, and only that function is tested.
 - A `tools/call` with fields other than `name`, `arguments` and `_meta`, or with members other than `jsonrpc`, `id`,
