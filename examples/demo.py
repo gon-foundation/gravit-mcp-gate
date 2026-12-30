@@ -33,6 +33,8 @@ async def main():
             o = (res.meta or {}).get("foundation.gon/outcome")
             print(f"{label:<28} {'refused' if res.is_error else 'ran    '} "
                   + (f"differential={o['differential']} supported={o['supported']}" if o else res.content[0].text))
+            for m in (o or {}).get("missing", []):
+                print(f"{'':<28}   {m['code']}: {m['text']}")
 
 
 asyncio.run(main())
