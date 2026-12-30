@@ -120,6 +120,11 @@ def test_the_id_list_is_bounded():
     assert m["count"] == 50 and len(m["records"]) == 20
 
 
+def test_a_long_record_id_is_cut():
+    o, _ = ask([dict(r("v2", "B"), record_id="Z" * 100000, signature="")])
+    assert o["missing"][0]["records"] == ["Z" * 200]
+
+
 def test_a_fault_in_the_explanation_leaves_the_call_refused(monkeypatch):
     def boom(*a, **k):
         raise RuntimeError("x")

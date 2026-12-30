@@ -42,7 +42,7 @@ Since 0.3.0 a refusal names what is missing, in the text and in `foundation.gon/
 | `other` | see the journal | |
 
 The list explains a decision already taken. It adds no rule and cannot permit a call. The texts are fixed; strings
-sent by the agent appear only under `records`.
+sent by the agent appear only under `records`, at most 20 of them and each cut to 200 characters.
 
 ## Request metadata
 

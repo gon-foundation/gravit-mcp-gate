@@ -9,7 +9,7 @@ from capability_gate import CRITICAL, FRONTIER, UNKNOWN, UNSAFE, classify, conse
 
 REQUIRED = "Verified Fact"  # what Capability Gate asks for wherever evidence decides
 MIN_SOURCES, HIGH_SHARE = 2, 0.7  # CANON-NAL-001; tests/test_missing.py compares them with the binding
-MAX_IDS = 20
+MAX_IDS, MAX_ID_LEN = 20, 200  # an agent gets its own record ids back, bounded in number and length
 
 EXCLUDED = {
     "unsigned": "not signed",
@@ -30,7 +30,7 @@ def _entry(code, text, **more):
 
 
 def _ids(records):
-    return {"count": len(records), "records": list(records)[:MAX_IDS]}
+    return {"count": len(records), "records": [i[:MAX_ID_LEN] if isinstance(i, str) else i for i in list(records)[:MAX_IDS]]}
 
 
 def _plural(n, one, many):
